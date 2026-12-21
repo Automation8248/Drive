@@ -1,0 +1,54 @@
+name: True Crime Drive to GitHub Sync
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: true-crime-drive-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r "True Crime/requirements.txt"
+
+      - name: Run Drive sync script
+        env:
+          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
+          GDRIVE_FOLDER_ID: "1AYqgb5NVmHgGDCw5TnBfoy6QWHP-_eUb"
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          TARGET_OWNER: Automation8248
+          TARGET_REPO: Recreate-video-
+          TARGET_BRANCH: main
+          TARGET_BASE_PATH: True Crime/script
+        run: python "True Crime/main.py"
+
+      - name: Save updated history.json
+        if: ${{ !cancelled() }}
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -f "True Crime/history.json" ] && [ -n "$(git status --porcelain -- 'True Crime/history.json')" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "True Crime/history.json"
+            git commit -m "Update True Crime history.json"
+            git pull --rebase origin "$BRANCH_NAME"
+            git push origin "HEAD:$BRANCH_NAME"
+          else
+            echo "No history.json updates to commit."
+          fi
